@@ -1,0 +1,14 @@
+# frontend-service.yml - the door from your computer (step 9d)
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: {{ .Release.Namespace }}
+spec:
+  type: NodePort            # the door from your computer
+  selector:
+    app: frontend           # must match the label in frontend-deployment.yml
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: {{ .Values.frontend.nodePort }}       # open http://localhost:30080

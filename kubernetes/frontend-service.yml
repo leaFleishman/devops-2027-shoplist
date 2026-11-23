@@ -1,8 +1,14 @@
-# frontend-service.yml - your turn (step 9d). Blank page
-# Hint: copy stats-service.yml here. Three differences:
-#
-#   [ ] type: NodePort        (the door from your computer)
-#   [ ] port and targetPort: 80
-#   [ ] nodePort: 30080       (same indentation as port)
-#
-# Before apply: kubectl apply --dry-run=server -f kubernetes/frontend-service.yml
+# frontend-service.yml - the door from your computer (step 9d)
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: shoplist
+spec:
+  type: NodePort            # the door from your computer
+  selector:
+    app: frontend           # must match the label in frontend-deployment.yml
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080       # open http://localhost:30080
