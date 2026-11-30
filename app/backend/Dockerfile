@@ -10,7 +10,7 @@ COPY netfree-ca.crt /usr/local/share/ca-certificates/netfree-ca.crt
 RUN update-ca-certificates
 
 COPY requirements.txt .
-RUN pip install --cert /usr/local/share/ca-certificates/netfree-ca.crt --no-cache-dir -r requirements.txt
+RUN pip install --cert /etc/ssl/certs/ca-certificates.crt --no-cache-dir -r requirements.txt
 COPY app.py .
 
 EXPOSE 5000
