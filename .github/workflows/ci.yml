@@ -7,6 +7,13 @@ on:
   push:
     branches: [main]
 
+# הרשאות ל-GITHUB_TOKEN: רק מה שצריך
+#   contents: read   - לקרוא את הקוד (בשביל checkout)
+#   packages: write  - להעלות images ל-ghcr.io
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -29,3 +36,44 @@ jobs:
 
       - name: Chart - helm lint
         run: helm lint helm/shoplist
+
+  build:
+    # רץ רק אחרי ש-test הצליח. אם test נכשל - לא בונים images מקוד שבור
+    needs: test
+    runs-on: ubuntu-latest
+
+    # matrix: אותו job רץ 3 פעמים במקביל, פעם לכל סרוויס
+    strategy:
+      matrix:
+        service: [backend, stats, frontend]
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v6
+
+      # שם ה-image ותגית ה-commit
+      #   owner באותיות קטנות - Docker לא מקבל אותיות גדולות בשם image
+      #   ${GITHUB_SHA::7} - 7 התווים הראשונים של ה-commit
+      #   נשמרים ב-GITHUB_ENV כדי שהצעדים הבאים יוכלו להשתמש בהם
+      - name: Set image name and tag
+        run: |
+          OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE=ghcr.io/$OWNER/shoplist-${{ matrix.service }}" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      # התחברות ל-ghcr.io עם ה-token הזמני ש-GitHub יוצר לכל ריצה
+      # אין שום סיסמה בקובץ. ה-token עובר ב-stdin ולא מופיע בלוג
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # בנייה מתוך התיקייה של הסרוויס, עם שתי תגיות:
+      #   SHORT_SHA - מזהה בדיוק מאיזה commit נבנה ה-image
+      #   latest    - תמיד הבנייה האחרונה
+      - name: Build image
+        run: docker build -t "$IMAGE:$SHORT_SHA" -t "$IMAGE:latest" app/${{ matrix.service }}
+
+      # העלאת שתי התגיות ל-ghcr.io
+      - name: Push image
+        run: |
+          docker push "$IMAGE:$SHORT_SHA"
+          docker push "$IMAGE:latest"
